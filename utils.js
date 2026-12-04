@@ -559,11 +559,13 @@ class InjectionTargetsOnWebsite {
             },
             Grok: {
                 containers: [
+                    'form[data-composer]:has([data-query-bar-editor][contenteditable="true"])',
                     'form.bottom-0.w-full.text-base.flex.flex-col.gap-2.items-center.justify-center.relative.z-10',
                     'form.w-full.flex-col.items-center.justify-center',
                     'form[method][class*="gap-2"][class*="flex-col"]'
                 ],
                 sendButtons: [
+                    'form[data-composer] button[type="submit"][data-composer-action="send"]',
                     'button[type="submit"][aria-label="Submit"]:not([disabled])', // new button with aria-label, not disabled
                     'button[type="submit"][aria-label="Submit"]', // new button with aria-label
                     'form.bottom-0.w-full.text-base.flex.flex-col.gap-2.items-center.justify-center.relative.z-10 button[type="submit"]', // legacy specific
@@ -572,6 +574,7 @@ class InjectionTargetsOnWebsite {
                 ],
 
                 editors: [
+                    'form[data-composer] [data-query-bar-editor][contenteditable="true"]',
                     'div.tiptap.ProseMirror[contenteditable="true"]', // new TipTap editor (most specific)
                     'div.ProseMirror[contenteditable="true"]', // ProseMirror generic
                     'div[contenteditable="true"][translate="no"]', // with translate attribute
@@ -616,6 +619,7 @@ class InjectionTargetsOnWebsite {
             },
             Perplexity: {
                 containers: [
+                    'div.bg-composer:has([data-lexical-editor="true"][contenteditable="true"])',
                     "div.bg-raised.w-full.outline-none",
                     'div.bg-raised…grid grid-cols-3',
                     'div:has(#ask-input)[class*="grid"]',
@@ -628,6 +632,7 @@ class InjectionTargetsOnWebsite {
                     'button[aria-label="Submit"]'
                 ],
                 editors: [
+                    'div.bg-composer [data-lexical-editor="true"][contenteditable="true"]',
                     'div#ask-input[contenteditable="true"]',
                     'div[contenteditable="true"][data-lexical-editor="true"]',
                     'div[contenteditable="true"]'
