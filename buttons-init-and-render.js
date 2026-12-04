@@ -1100,6 +1100,14 @@ window.MaxExtensionButtonsInit = {
         const containerId = window.InjectionTargetsOnWebsite.selectors.buttonsContainerId;
         let existingContainer = document.getElementById(containerId);
         const isPanel = targetContainer.id === 'max-extension-floating-panel-content' || targetContainer.id === 'max-extension-buttons-area';
+        const insertAfterComposer = !isPanel && containerId === 'grok-custom-buttons-container' && targetContainer.matches('form');
+        const insertContainer = container => {
+            if (insertAfterComposer) {
+                targetContainer.after(container);
+            } else {
+                targetContainer.appendChild(container);
+            }
+        };
 
         // If multiple containers with the same id exist (should not happen), keep the first and remove the rest
         try {
@@ -1116,9 +1124,12 @@ window.MaxExtensionButtonsInit = {
 
         // If a container already exists, prefer moving it to the new target instead of creating a new one
         if (existingContainer) {
-            if (existingContainer.parentElement !== targetContainer) {
+            const isInPlace = insertAfterComposer
+                ? targetContainer.nextElementSibling === existingContainer
+                : existingContainer.parentElement === targetContainer;
+            if (!isInPlace) {
                 try {
-                    targetContainer.appendChild(existingContainer); // This moves the node
+                    insertContainer(existingContainer);
                     logConCgp('[init] Moved existing custom buttons container to a new target container.');
                 } catch (err) {
                     logConCgp('[init] Failed moving existing container, will re-create instead:', err?.message || err);
@@ -1155,7 +1166,7 @@ window.MaxExtensionButtonsInit = {
             // Note: toggles are appended within generateAndAppendAllButtons() at the very end
             this.generateAndAppendAllButtons(customElementsContainer, isPanel);
 
-            targetContainer.appendChild(customElementsContainer);
+            insertContainer(customElementsContainer);
             logConCgp('[init] Custom elements have been inserted into the DOM.');
             return;
         }
