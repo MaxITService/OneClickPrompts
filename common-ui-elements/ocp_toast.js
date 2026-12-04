@@ -9,7 +9,8 @@
  *
  * @param {string} message - The message to display in the toast.
  * @param {string} type - The type of toast ('success', 'error', 'info').
- * @param {number|Object} options - Duration in ms or options object { duration, actionLabel, onAction, tooltip, actionTooltip, customButtons, onDismiss }.
+ * @param {number|Object} options - Duration in ms or options object { duration, eyes, actionLabel, onAction, tooltip, actionTooltip, customButtons, onDismiss }.
+ * @returns {() => void} Dismisses the toast.
  */
 function showToast(message, type = 'info', options = 3000) {
     const normalized = typeof options === 'number' ? { duration: options } : (options || {});
@@ -47,6 +48,17 @@ function showToast(message, type = 'info', options = 3000) {
     const content = document.createElement('span');
     content.className = 'toast-message';
     content.textContent = message;
+    if (normalized.eyes === true) {
+        const eyes = document.createElement('span');
+        eyes.className = 'ocp-toast-eyes';
+        eyes.setAttribute('aria-hidden', 'true');
+        for (let i = 0; i < 2; i++) {
+            const eye = document.createElement('span');
+            eye.className = 'ocp-toast-eye';
+            eyes.appendChild(eye);
+        }
+        content.prepend(eyes);
+    }
     toast.appendChild(content);
 
     if (normalized.customButtons && Array.isArray(normalized.customButtons)) {
@@ -75,7 +87,7 @@ function showToast(message, type = 'info', options = 3000) {
                             btn.removeAttribute('aria-busy');
                         }
                     } catch (err) {
-                        console.error('[toast] Button action failed', err);
+                        logConCgp('[toast] Button action failed', err);
                         btn.disabled = false;
                         btn.removeAttribute('aria-busy');
                     }
@@ -103,7 +115,7 @@ function showToast(message, type = 'info', options = 3000) {
             try {
                 await normalized.onAction();
             } catch (error) {
-                console.error('[toast] Action handler failed', error);
+                logConCgp('[toast] Action handler failed', error);
             } finally {
                 hideToast();
             }
@@ -143,9 +155,11 @@ function showToast(message, type = 'info', options = 3000) {
     toast.classList.add('show');
 
     let hidden = false;
+    let autoHideTimer;
     const hideToast = () => {
         if (hidden) return;
         hidden = true;
+        clearTimeout(autoHideTimer);
         toast.classList.remove('show');
 
         // Call onDismiss callback if provided
@@ -153,14 +167,13 @@ function showToast(message, type = 'info', options = 3000) {
             try {
                 normalized.onDismiss();
             } catch (err) {
-                console.error('[toast] onDismiss callback failed', err);
+                logConCgp('[toast] onDismiss callback failed', err);
             }
         }
 
-        // Remove the toast from DOM after transition
-        toast.addEventListener('transitionend', () => {
-            toast.remove();
-        }, { once: true });
+        // Wait for this toast's transitions, including cancellation when the page becomes hidden.
+        const transitions = toast.getAnimations().map(animation => animation.finished);
+        void Promise.allSettled(transitions).then(() => toast.remove());
     };
 
     closeButton.addEventListener('click', (event) => {
@@ -170,6 +183,7 @@ function showToast(message, type = 'info', options = 3000) {
 
     // Remove toast after specified duration, unless it is 0 (persistent)
     if (duration > 0) {
-        setTimeout(hideToast, duration);
+        autoHideTimer = setTimeout(hideToast, duration);
     }
+    return hideToast;
 }

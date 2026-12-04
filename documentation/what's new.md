@@ -1,3 +1,9 @@
+# Unreleased
+
+- Restored inline buttons on Claude’s current chat composer and kept support for older layouts.
+- Added an animated eyes notice while OneClickPrompts looks for a new place to put buttons. The eyes stay still when reduced motion is enabled.
+- When OneClickPrompts opens the Floating Panel as a fallback, it now explains why at most once every 24 hours per site by default. Advanced notifications can show the notice more often.
+
 # What's New in 0.0.8.7
 
 Changes users will notice since `0.0.8.6`.

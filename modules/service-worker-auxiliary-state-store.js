@@ -67,6 +67,7 @@ const KEYS = {
     chatgptExporter: 'modules.chatgptExporter', // object { enabled:boolean, placement:'before'|'after', includeThinking:boolean, includeSources:boolean, icons:{ full, answers, select } }
   },
   floatingPanel: 'floatingPanel', // object map { [hostname]: settings }
+  floatingPanelFallbackNoticePrefix: 'notices.floatingPanelFallback.', // timestamp per hostname
   global: {
     customSelectors: 'global.customSelectors', // object map { [site]: selectors }
   },
@@ -639,6 +640,18 @@ export const StateStore = {
   async getFloatingPanelSettings(hostname) {
     const map = await getValue(KEYS.floatingPanel);
     return map[hostname] || null;
+  },
+  async claimFloatingPanelFallbackNotice(hostname) {
+    const key = KEYS.floatingPanelFallbackNoticePrefix + hostname;
+    return runStateOperation(key, async () => {
+      const { notifyContainerMissing } = await this.getSelectorAutoDetectorSettings();
+      const cooldownMs = notifyContainerMissing ? 30_000 : 24 * 60 * 60 * 1000;
+      const lastShown = await getValue(key);
+      const now = Date.now();
+      if (Number.isFinite(lastShown) && now - lastShown < cooldownMs) return false;
+      await setValue(key, now);
+      return true;
+    });
   },
   async saveFloatingPanelSettings(hostname, settings) {
     const map = await getValue(KEYS.floatingPanel);

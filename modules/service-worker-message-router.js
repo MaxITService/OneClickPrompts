@@ -1143,6 +1143,18 @@ function dispatchMessage(request, sender, sendResponse) {
         // ===== End Token Approximator Cases =====
 
         // ===== Selector Auto-Detector Cases =====
+        case 'claimFloatingPanelFallbackNotice': {
+            const page = URL.parse(sender?.url ?? '');
+            if (page?.protocol !== 'https:' || !page.hostname) {
+                sendResponse({ show: false });
+                return false;
+            }
+            StateStore.claimFloatingPanelFallbackNotice(page.hostname)
+                .then(show => sendResponse({ show }))
+                .catch(error => sendResponse({ error: error.message }));
+            return true;
+        }
+
         case 'getSelectorAutoDetectorSettings':
             (async () => {
                 try {

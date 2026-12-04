@@ -523,13 +523,32 @@ window.OneClickPromptsSelectorAutoDetector = {
 
             if (type === 'container') {
                 const failedSelectors = window.InjectionTargetsOnWebsite?.selectors?.containers || [];
-                if (window.OneClickPromptsContainerHeuristics &&
-                    typeof window.OneClickPromptsContainerHeuristics.findAlternativeContainer === 'function') {
-                    result = await window.OneClickPromptsContainerHeuristics.findAlternativeContainer(failedSelectors);
+                const heuristics = window.OneClickPromptsContainerHeuristics;
+                if (typeof heuristics?.findAlternativeContainer === 'function') {
+                    const dismissSearchToast = this.showRecoveryToast(
+                        'container', 'OneClickPrompts: Looking for a place to put your buttons…', 'info', {
+                            duration: 0,
+                            eyes: true,
+                            includeDisableAction: false,
+                            cooldownKey: 'container:recovery-status',
+                            cooldownMs: this.config.recoveryToastCooldownMs
+                        }
+                    );
+                    try {
+                        // Give quick searches time to paint the toast in a visible tab.
+                        const minimumToastTime = dismissSearchToast && !document.hidden
+                            ? new Promise(resolve => setTimeout(resolve, 600))
+                            : null;
+                        [result] = await Promise.all([
+                            heuristics.findAlternativeContainer(failedSelectors), minimumToastTime
+                        ]);
+                    } finally {
+                        dismissSearchToast?.();
+                    }
                 }
                 if (recoveryIsStale()) return null;
 
-                if (result) {
+                if (result?.isConnected) {
                     logConCgp('[SelectorAutoDetector] Container heuristics found alternative!', result);
                     s.lastHeuristicCandidate = result;
                     s.lastHeuristicCandidateAt = Date.now();
@@ -734,32 +753,26 @@ window.OneClickPromptsSelectorAutoDetector = {
     showRecoveryToast: function (type, message, toastType = 'info', options = 3000) {
         if (typeof window.showToast !== 'function') {
             logConCgp(`[SelectorAutoDetector] ${message}`);
-            return false;
+            return null;
         }
 
         const suppliedOptions = typeof options === 'number' ? { duration: options } : (options || {});
-        const cooldownMs = Number.isFinite(suppliedOptions.cooldownMs)
-            ? Math.max(0, suppliedOptions.cooldownMs)
-            : 0;
-        const cooldownKey = suppliedOptions.cooldownKey || null;
+        const { cooldownKey, cooldownMs = 0, includeDisableAction = true, ...normalized } = suppliedOptions;
         if (cooldownKey && cooldownMs > 0) {
             const now = Date.now();
             const previous = this.recoveryToastTimes[cooldownKey] || 0;
             if (now - previous < cooldownMs) {
                 logConCgp('[SelectorAutoDetector] Recovery toast suppressed by cooldown.', { type, cooldownKey });
-                return false;
+                return null;
             }
             this.recoveryToastTimes[cooldownKey] = now;
         }
 
-        const normalized = { ...suppliedOptions };
-        delete normalized.cooldownMs;
-        delete normalized.cooldownKey;
         const customButtons = Array.isArray(normalized.customButtons)
             ? [...normalized.customButtons]
             : [];
 
-        if (this.isAutodetectEnabledForType(type)) {
+        if (includeDisableAction && this.isAutodetectEnabledForType(type)) {
             customButtons.push(this.getDisableAutodetectToastButton(type));
         }
 
@@ -767,8 +780,24 @@ window.OneClickPromptsSelectorAutoDetector = {
             ? { ...normalized, customButtons }
             : normalized;
 
-        window.showToast(message, toastType, toastOptions);
-        return true;
+        return window.showToast(message, toastType, toastOptions);
+    },
+
+    notifyFloatingPanelFallback: async function () {
+        if (typeof window.showToast !== 'function') return;
+        try {
+            const response = await chrome.runtime.sendMessage({ type: 'claimFloatingPanelFallbackNotice' });
+            if (response?.error) throw new Error(response.error);
+            if (response?.show === true) {
+                this.showRecoveryToast(
+                    'container',
+                    'OneClickPrompts couldn’t find where to put buttons on this page, so it opened the Floating Panel.',
+                    'info', 6000
+                );
+            }
+        } catch (error) {
+            logConCgp('[SelectorAutoDetector] Could not show the floating panel fallback notice.', error);
+        }
     },
 
     ensureSelectorSaver: async function () {
@@ -816,6 +845,9 @@ window.OneClickPromptsSelectorAutoDetector = {
 
         try {
             await window.MaxExtensionFloatingPanel.createFloatingPanel();
+            if (window.MaxExtensionFloatingPanel.isPanelVisible) return true;
+            if (this.settings.autoFallbackToFloatingPanel === false ||
+                window.__OCP_userDisabledFallback || window.__OCP_inlineHealthy) return false;
             const panelElement = window.MaxExtensionFloatingPanel.panelElement;
             const buttonsArea = document.getElementById('max-extension-buttons-area');
 
@@ -843,14 +875,7 @@ window.OneClickPromptsSelectorAutoDetector = {
                     window.MaxExtensionFloatingPanel.debouncedSavePanelSettings?.();
                 }
 
-                if (this.settings.notifyContainerMissing === true) {
-                    this.showRecoveryToast('container', 'OneClickPrompts: Using floating panel (no container found).', 'info', {
-                        duration: 4000,
-                        cooldownKey: 'container:fallback-active',
-                        cooldownMs: this.config.containerMissingNotifyDebounceMs
-                    });
-                }
-
+                void this.notifyFloatingPanelFallback();
                 logConCgp('[SelectorAutoDetector] Floating panel fallback activated successfully.');
                 return true;
             } else {

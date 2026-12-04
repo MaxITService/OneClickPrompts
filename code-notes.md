@@ -53,7 +53,7 @@ Current architectural reference for the OneClickPrompts Chrome extension (Manife
 - **Architecture**: Extends the Selector Auto-Detection System (index.js) to handle `container` as a 3rd element type (alongside `editor` and `sendButton`).
 - **Flow**:
   1. **Detection**: `buttons-injection.js` calls `waitForElements()` with failure callback; when max attempts reached without finding container, calls `reportFailure('container')`.
-  2. **Heuristics**: `container-heuristics.js` searches for alternatives:
+  2. **Heuristics**: `triggerRecovery()` shows a dismissible animated eyes toast while `container-heuristics.js` searches for alternatives. The progress toast uses the existing recovery cooldown and closes when the search ends. The eyes remain static with reduced motion enabled.
      - First tries default selectors (if custom selector failed)
      - Then tries structural heuristics (parent/siblings of failed path-based selectors)
      - Returns first valid alternative or `null`
@@ -62,12 +62,13 @@ Current architectural reference for the OneClickPrompts Chrome extension (Manife
      - 💾 Save - Save current location as custom selector
      - 🎈 Floating Panel - Give up and switch to floating panel mode (only in auto-recovery)
   4. **No Alternative Found**: Automatically creates floating panel via `triggerFloatingPanelFallback()`, positions top-right, saves visibility state.
+  5. **Fallback notice**: Both automatic opening paths call `notifyFloatingPanelFallback()`. The service worker serializes timestamp claims per hostname in `chrome.storage.local` and allows a notice every 24 hours by default, or every 30 seconds with `notifyContainerMissing` enabled.
 - **Integration points**:
   - `utils.js`: `waitForElements()` accepts optional `onFailure` callback (3rd parameter)
   - `buttons-injection.js`: Reports container failures to `OneClickPromptsSelectorAutoDetector`
   - `modules/buttons-container-mover.js`: `enterMoveMode()` accepts mode parameter ('manual' vs 'auto-recovery'), conditionally adds floating panel button
   - `init.js`: Automatic 2.5s floating panel fallback is disabled when `enableContainerHeuristics` setting is true, letting the heuristics system handle recovery
-- **Settings**: `enableContainerHeuristics` in `OneClickPromptsSelectorAutoDetector.settings` (defaults to true), follows same pattern as editor/sendButton heuristics
+- **Settings**: `enableContainerHeuristics` defaults to false. `autoFallbackToFloatingPanel` defaults to true.
 - **State management**: In-memory state (resets on page load), so heuristics re-trigger on every navigation when container missing but panel is closed
 - **Files**:
   - `modules/selector-auto-detector/index.js`: Main orchestrator, state tracking, `triggerRecovery()`, `offerContainerPlacement()`, `triggerFloatingPanelFallback()`
@@ -94,7 +95,7 @@ Current architectural reference for the OneClickPrompts Chrome extension (Manife
   - **Integration**: Settings button handler in `buttons-init-and-render.js` delegates Shift+Click to `MaxExtensionContainerMover.handleShiftClick(event)`.
 - **Enhanced Toast System** (`common-ui-elements/ocp_toast.js`):
   - **Multi-Button Support**: Accepts `customButtons` array in options, each with `text`, `title`, `className`, and `onClick` handler. Renders horizontally in `.toast-button-group` flex container.
-  - **Persistent Toasts**: Duration=0 bypasses auto-hide timeout, requiring manual close via 'x' button or programmatic dismissal. Used for interactive workflows like container movement.
+  - **Persistent Toasts**: `duration: 0` bypasses auto-hide. The close button and the dismissal function returned by `showToast()` both close the toast.
   - **Smart Closing**: Button `onClick` can return `false` to keep toast open (for Back/Forward navigation) or `true`/undefined to auto-close (for Save/Done actions).
   - **Styling**: Added `.toast-button-group` styles in `ocp_toast.css` for consistent button spacing and alignment.
 - **`interface.js`**: exposes reusable toggle builder and local toggle persistence (autosend, hotkeys, queue mode).

@@ -1785,6 +1785,12 @@
               buttons, profile switching, and queue controls.
             </li>
             <li>
+              If OneClickPrompts opens the Floating Panel because it couldn’t
+              place buttons inline, it shows an explanation at most once every
+              24 hours per site by default. Enable missing-button notifications
+              in Advanced for more frequent notices.
+            </li>
+            <li>
               <strong>Interface scale:</strong> Use the Settings scale slider to
               resize both the injected on-page buttons and the floating panel.
               Scale is saved with the current profile.
@@ -2008,7 +2014,7 @@
               id="containerMissingNotifyCheckbox"
               aria-label="Notify me when OneClickPrompts cannot inject buttons"
             />
-            <span>Notify me when extension cannot inject buttons (this may happen when either page updated by developers and there is nowhere to insert buttons, but it may also happen if you are in settings or just previewing the picture).</span>
+            <span>Notify me more often when OneClickPrompts cannot place buttons inline.</span>
           </label>
           <label
             class="checkbox-row advanced-notify-checkbox"
@@ -2019,7 +2025,7 @@
               id="autoFloatingFallbackCheckbox"
               aria-label="If buttons cannot be injected, use fallback and enable floating panel"
             />
-            <span>If extension could not find where to inject buttons, then do fallback and enable floating panel.</span>
+            <span>Open the Floating Panel automatically when OneClickPrompts cannot place buttons inline.</span>
           </label>
           <div class="toggle-container">
             <div class="toggle">

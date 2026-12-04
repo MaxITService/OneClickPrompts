@@ -19,7 +19,7 @@ window.__OCP_inlineSearchAttemptId = 0;
 
 /**
  * Creates floating panel fallback when inline container search is exhausted.
- * Toast is shown at panel spawn time (if user enabled notifications in Advanced settings).
+ * Uses the shared fallback notice after making the panel visible.
  * @param {string} reason - Machine-readable reason for logging/debugging.
  * @returns {Promise<boolean>} true when fallback panel was shown, false otherwise.
  */
@@ -43,6 +43,7 @@ async function triggerAutomaticFloatingPanelFallback(reason = 'container_not_fou
     }
 
     await panelApi.createFloatingPanel();
+    if (panelApi.isPanelVisible || window.__OCP_userDisabledFallback || window.__OCP_inlineHealthy) return false;
     const panelElement = panelApi.panelElement;
     const buttonsArea = document.getElementById('max-extension-buttons-area');
     if (!panelElement || !buttonsArea) {
@@ -69,16 +70,7 @@ async function triggerAutomaticFloatingPanelFallback(reason = 'container_not_fou
         panelApi.debouncedSavePanelSettings?.();
     }
 
-    const notifyEnabled = window.OneClickPromptsSelectorAutoDetector?.settings?.notifyContainerMissing === true;
-    if (notifyEnabled && typeof window.showToast === 'function') {
-        const message = 'OneClickPrompts: Extension cannot inject buttons here, so extension opened Floating Panel.';
-        if (typeof window.OneClickPromptsSelectorAutoDetector?.showRecoveryToast === 'function') {
-            window.OneClickPromptsSelectorAutoDetector.showRecoveryToast('container', message, 'error', 10000);
-        } else {
-            window.showToast(message, 'error', 10000);
-        }
-    }
-
+    void window.OneClickPromptsSelectorAutoDetector?.notifyFloatingPanelFallback?.();
     logConCgp('[button-injection] Floating fallback panel activated after inline search timeout.', { reason });
     return true;
 }

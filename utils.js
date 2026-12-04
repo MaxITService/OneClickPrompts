@@ -413,10 +413,14 @@ class InjectionTargetsOnWebsite {
             },
             Claude: {
                 containers: [
+                    'fieldset:has([data-testid="chat-input"][contenteditable="true"])',
                     'div.rounded-composer:has(div.tiptap.ProseMirror[contenteditable="true"][aria-label="Write your prompt to Claude"])',
                     'div.rounded-composer:has(div.tiptap.ProseMirror[contenteditable="true"][data-testid="chat-input"])',
                     'div.rounded-composer:has(div.tiptap.ProseMirror[contenteditable="true"][data-testid="code-prompt-input"])', // claude.ai/code (Claude Code web)
                     'div.rounded-composer:has(div.ProseMirror[contenteditable="true"])', // generic composer fallback (chat + code)
+                    'fieldset:has(div.ProseMirror[contenteditable="true"][aria-label="Write your prompt to Claude"])',
+                    'fieldset:has(div.ProseMirror[contenteditable="true"]):has(button[data-testid="chat-input-send"])',
+                    'form:has([data-testid="chat-input"][contenteditable="true"])',
                     'div.flex.flex-col.bg-bg-000.rounded-2xl',
                     'div.flex.flex-col.bg-bg-000.gap-1\\.5'
                 ],
