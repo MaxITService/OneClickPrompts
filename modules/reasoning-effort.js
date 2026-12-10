@@ -6,7 +6,10 @@
     const host = location.hostname;
     const supported = ['chatgpt.com', 'chat.openai.com', 'claude.ai', 'gemini.google.com'].includes(host);
     const claude = host === 'claude.ai';
-    const MISSING_GRACE = 3000;
+    // Claude renders the model trigger after the composer and its menu can be slow on a cold load.
+    const MISSING_GRACE = 8000;
+    const PROBE_RETRY = 5000;
+    const MENU_SETTLE = 1500;
     const TYPING_IDLE = 2000;
     const STORE_KEY = 'ocpReasoningLevels';
     const MISSING_TOAST_KEY = 'ocpReasoningMissingToastDay';
@@ -22,6 +25,7 @@
     let verifyAfter = false;
     let verifying = false;
     const notified = new Set();
+    const retried = new Set();
     const groups = new Set();
     const cache = new Map(Object.entries(readStore()));
 
@@ -70,6 +74,16 @@
             localStorage.setItem(MISSING_TOAST_KEY, today);
         } catch { /* storage unavailable */ }
         window.showToast?.('Reasoning effort control was not found for this model or plan. If it is available, open the native model/effort menu once so the module can read it.', 'info');
+    }
+
+    // A first probe can fail transiently (menu still loading, page re-rendering): retry once before reporting.
+    function probeFailed(key) {
+        if (retried.has(key)) { unavailable(); return; }
+        retried.add(key);
+        setTimeout(() => {
+            if (probeContext === key) probeContext = null;
+            schedule();
+        }, PROBE_RETRY);
     }
 
     function trigger() {
@@ -290,7 +304,7 @@
             opened = true;
             await waitFor(() => menus().length > 0);
             // Whichever native structure appears first decides the adapter.
-            await waitFor(() => findSlider() || readList().length || submenuItem(), 600);
+            await waitFor(() => findSlider() || readList().length || submenuItem(), MENU_SETTLE);
             const slider = findSlider();
             if (slider) await sliderInteract(slider, opener, startingContext, requestedId);
             else submenu = await listInteract(opener, startingContext, requestedId);
@@ -328,7 +342,8 @@
         if (!found || !requestedId) found = await discoverSlider(handle, opener) ?? [];
         if (!settings.enabled) return;
         adopt(found, key);
-        if (!found.length) { unavailable(); return; }
+        if (!found.length) { probeFailed(key); return; }
+        retried.delete(key);
         if (!requestedId) return;
         const target = found.find(level => level.id === requestedId);
         if (!target) throw new Error('This reasoning level is not available for the selected model.');
@@ -363,7 +378,8 @@
         }
         if (signature() !== startingContext || !settings.enabled) return submenu;
         adopt(found, startingContext);
-        if (!found.length) unavailable();
+        if (!found.length) probeFailed(startingContext);
+        else retried.delete(startingContext);
         if (!requestedId) return submenu;
         const target = found.find(level => level.id === requestedId);
         if (!target || !available(target.el)) throw new Error('This reasoning level is no longer available for the selected model.');
@@ -421,6 +437,9 @@
             }
         }
         render();
+        // Background tabs throttle timers and animation frames, so native menus may never mount there:
+        // probe and judge "missing" only while visible (visibilitychange reschedules).
+        if (document.hidden) { missingSince = 0; return; }
         if (opener) {
             missingSince = 0;
             if (probeContext !== context && !menus().length) {
@@ -491,6 +510,7 @@
         observer.observe(document.body, { subtree: true, childList: true, characterData: true, attributes: true,
             attributeFilter: ['aria-checked', 'aria-selected', 'aria-label', 'aria-expanded', 'aria-valuenow', 'data-state', 'data-selected-reasoning-effort', 'disabled'] });
         window.addEventListener('popstate', schedule);
+        document.addEventListener('visibilitychange', schedule);
         schedule();
     })() : Promise.resolve();
 })();
