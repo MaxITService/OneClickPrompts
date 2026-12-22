@@ -126,8 +126,12 @@ window.MaxExtensionUtils = {
         const style = window.getComputedStyle(element);
         if (!style) return false;
         if (style.display === 'none' || style.visibility === 'hidden') return false;
-        if (style.opacity === '0' || style.pointerEvents === 'none') return false;
-        return true;
+        if (style.opacity === '0') return false;
+        if (style.pointerEvents !== 'none') return true;
+        // A click-through overlay (Gemini's composer wrapper in a conversation) is usable
+        // when the composer inside it still takes clicks.
+        const editor = element.querySelector('textarea, [contenteditable="true"]');
+        return Boolean(editor) && window.getComputedStyle(editor).pointerEvents !== 'none';
     },
 
     /**
@@ -383,6 +387,8 @@ class InjectionTargetsOnWebsite {
                     'main.flex.flex-col.items-center'
                 ],
                 sendButtons: [
+                    'form[data-thread-find-composer] button[type="submit"][aria-label="Send"]', // 2026-12 Chat + Work composer
+                    'form[data-composer-placement] button[type="submit"][aria-label="Send"]',
                     'button#composer-submit-button[data-testid="send-button"]',
                     'button[aria-label="Send prompt"]',
                     'button[aria-label="Send message"]', // new main send button
@@ -591,15 +597,17 @@ class InjectionTargetsOnWebsite {
                 threadRoot: '[data-testid="chat-transcript-scroller"], .w-full.h-full.overflow-y-auto.overflow-x-hidden.scrollbar-gutter-stable.flex.flex-col.items-center.px-gutter',
                 buttonsContainerId: 'grok-custom-buttons-container',
                 stopButtons: [
+                    'button[data-testid="composer-stop"]', // 2026-12: composer "Stop" button
                     'button[aria-label="Stop model response"]',
                     'button:has(svg path[d^="M4 9.2"])'
                 ]
             },
             Gemini: {
+                // No 'main' fallback: it exists before the composer renders, wins the search, and
+                // puts the button row below the viewport.
                 containers: [
                     'chat-window input-container',
-                    'input-container',
-                    'main'
+                    'input-container'
                 ],
                 sendButtons: [
                     'button.send-button[aria-label="Send message"]',

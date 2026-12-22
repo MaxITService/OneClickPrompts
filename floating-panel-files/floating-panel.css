@@ -1146,6 +1146,12 @@ body.ocp-button-dragging {
     margin: 0;
 }
 
+/* Hosts such as ChatGPT reset native checkboxes and ranges to appearance: none, which hides ours. */
+#max-extension-floating-panel input:is([type="checkbox"], [type="range"]),
+[id$="-custom-buttons-container"] input:is([type="checkbox"], [type="range"]) {
+    appearance: auto;
+}
+
 /* Style all checkboxes inside your panel */
 #max-extension-floating-panel input[type="checkbox"] {
     accent-color: #444;

@@ -1160,6 +1160,7 @@ window.MaxExtensionButtonsInit = {
                 padding: 8px;
                 width: 100%;
                 z-index: 1000;
+                pointer-events: auto;
             `;
 
             // Append custom send buttons, passing the context.
